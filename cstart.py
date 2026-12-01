@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 from cstart_version import VERSION
+import cstart_tools
 
 
 ROOT = Path(__file__).resolve().parent
@@ -16,8 +17,8 @@ CREATOR = ROOT / "scripts" / "new-project.cmake"
 WIZARD_LAUNCHER = os.environ.get("CSTART_WIZARD_LAUNCHER")
 
 
-def require_tool(name):
-    executable = shutil.which(name)
+def require_tool(name, env):
+    executable = shutil.which(name, path=env.get("PATH"))
     if not executable:
         raise ValueError(
             f"{name} is missing from PATH. Install CMake 3.24 or newer "
@@ -26,32 +27,43 @@ def require_tool(name):
     return executable
 
 
-def setup(verbose):
-    print(f"PASS  Python {sys.version.split()[0]} at {sys.executable}", flush=True)
+def setup(args):
+    print(f"Python {sys.version.split()[0]}", flush=True)
     guide = ROOT / "docs" / "setup.md"
     if not CREATOR.is_file() or not (ROOT / "scripts" / "check-setup.cmake").is_file():
         raise ValueError(f"CStart's files are incomplete at {ROOT}. Reinstall from a complete copy.")
-    print(f"PASS  CStart files at {ROOT}", flush=True)
-    print(f"Setup instructions: {guide}", flush=True)
+    if args.verbose:
+        print(f"Python: {sys.executable}\nCStart files: {ROOT}\nSetup instructions: {guide}", flush=True)
+
+    if args.toolchain_dir:
+        os.environ["CSTART_TOOLCHAIN_DIR"] = str(Path(args.toolchain_dir).expanduser().resolve())
+    env = toolchain_env()
+    cstart_tools.inventory(env, args.verbose)
+    if args.install_tools or args.check_updates:
+        def verify(bin_dir):
+            candidate = cstart_tools.with_tools(os.environ, bin_dir)
+            return check(require_tool("cmake", candidate), candidate, args.verbose)
+
+        cstart_tools.manage(args.install_tools, args.download_limit_mb, verify)
+        env = toolchain_env()
 
     programs = {}
     for tool in ("cmake", "ctest"):
-        program = shutil.which(tool)
+        program = shutil.which(tool, path=env.get("PATH"))
         if not program:
             print(f"FAIL  {tool} is missing from PATH.", file=sys.stderr)
             continue
-        version = subprocess.run([program, "--version"], capture_output=True, text=True)
+        version = subprocess.run([program, "--version"], env=env, capture_output=True, text=True)
         match = re.match(r"\w+ version (\d+)\.(\d+)", version.stdout)
         if version.returncode or match is None or tuple(map(int, match.groups())) < (3, 24):
             print(f"FAIL  {tool} at {program} must be version 3.24 or newer.", file=sys.stderr)
             continue
-        print(f"PASS  {version.stdout.splitlines()[0]} at {program}", flush=True)
         programs[tool] = program
     if len(programs) != 2:
         print(f"Install CMake with CTest and reopen your terminal. https://cmake.org/download/ See {guide}.",
               file=sys.stderr)
         return 1
-    status = check(programs["cmake"], toolchain_env(), verbose)
+    status = check(programs["cmake"], env, args.verbose, summary=True)
     if status == 0:
         print("Setup complete. Run cstart new my_app to create a project.")
     return status
@@ -73,6 +85,10 @@ def project_folder(value):
 
 def toolchain_env():
     env = os.environ.copy()
+    if cstart_tools.available() and not env.get("CMAKE_GENERATOR") and not env.get("CXX"):
+        managed = cstart_tools.managed_bin(cstart_tools.toolchain_root())
+        if managed:
+            env = cstart_tools.with_tools(env, managed)
     if (
         os.name == "nt"
         and not env.get("CMAKE_GENERATOR")
@@ -85,9 +101,9 @@ def toolchain_env():
     return env
 
 
-def check(cmake, env, verbose=False, project=None):
+def check(cmake, env, verbose=False, project=None, summary=False):
     probe = ROOT / "scripts" / "check-setup.cmake"
-    require_tool("ctest")
+    require_tool("ctest", env)
     print("Checking the C++ toolchain...", flush=True)
     with tempfile.TemporaryDirectory(prefix="cstart-check-") as build_dir:
         result = subprocess.run(
@@ -103,7 +119,7 @@ def check(cmake, env, verbose=False, project=None):
         print(result.stdout, end="", flush=True)
     else:
         for line in result.stdout.splitlines():
-            if line.startswith(("-- CMake ", "-- Generator: ", "-- C++ compiler: ")):
+            if not summary and line.startswith(("-- CMake ", "-- Generator: ", "-- C++ compiler: ")):
                 print(line[3:])
         print("PASS  CMake and CTest found. A C++17 program compiled and linked.", flush=True)
     if result.returncode:
@@ -173,7 +189,7 @@ def executable_target(build_dir, config, requested):
     return requested, executables[requested]
 
 
-def new_project(args, cmake):
+def new_project(args, cmake, env):
     name = args.name
     destination = args.directory
     if name is None:
@@ -190,7 +206,7 @@ def new_project(args, cmake):
         [cmake, f"-DNAME={name}", f"-DDESTINATION={output}",
          f"-DWITH_CI={int(args.ci)}", f"-DWITH_INCLUDE={int(args.include)}",
          f"-DDRY_RUN={int(args.dry_run)}",
-         "-P", str(CREATOR)]
+         "-P", str(CREATOR)], env=env
     )
     if result.returncode == 0 and not args.dry_run:
         if os.name == "nt":
@@ -230,6 +246,13 @@ def main():
     checker.add_argument("--verbose", "-v", action="store_true", help="Show full CMake output")
     setup_parser = commands.add_parser("setup", help="Verify CStart and its prerequisites")
     setup_parser.add_argument("--verbose", "-v", action="store_true", help="Show full CMake output")
+    setup_parser.add_argument("--install-tools", action="store_true",
+                              help="Offer to install or update the portable Windows x64 toolchain")
+    setup_parser.add_argument("--check-updates", action="store_true",
+                              help="Check for a newer portable Windows x64 toolchain")
+    setup_parser.add_argument("--toolchain-dir", help="Choose the folder for managed tool versions")
+    setup_parser.add_argument("--download-limit-mb", type=int, default=500,
+                              help="Maximum toolchain download size in MB (default: 500)")
     if CREATOR.is_file() and not WIZARD_LAUNCHER:
         installer = commands.add_parser("install", help="Install CStart for your user account")
         installer.add_argument("--bin-dir", help="Choose the install folder")
@@ -261,19 +284,21 @@ def main():
 
     try:
         if args.command == "setup":
-            return setup(args.verbose)
+            if args.download_limit_mb <= 0:
+                raise ValueError("--download-limit-mb must be positive.")
+            return setup(args)
         if args.command == "install":
             from cstart_install import install
 
             return install(ROOT, args.bin_dir, args.no_path)
-        cmake = require_tool("cmake")
-        if args.command == "new":
-            return new_project(args, cmake)
         env = toolchain_env()
+        cmake = require_tool("cmake", env)
+        if args.command == "new":
+            return new_project(args, cmake, env)
         if args.command == "check":
             return check(cmake, env, args.verbose)
         project = project_folder(args.project)
-        ctest = require_tool("ctest") if args.command in ("test", "quickstart") else None
+        ctest = require_tool("ctest", env) if args.command in ("test", "quickstart") else None
         if args.command == "quickstart":
             status = check(cmake, env, project=project)
             if status:

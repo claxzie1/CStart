@@ -10,6 +10,7 @@ FILES = (
     "cstart.py",
     "cstart.cmd",
     "cstart_install.py",
+    "cstart_tools.py",
     "cstart_version.py",
     "scripts/check-setup.cmake",
     "scripts/new-project.cmake",

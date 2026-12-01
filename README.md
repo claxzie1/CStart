@@ -46,7 +46,7 @@ Run `cstart check` from any folder. The other project commands use the current f
 
 | Command | What it does |
 | --- | --- |
-| `setup` | Reports your Python, CMake, and CTest versions, checks the compiler, and points you to setup instructions. |
+| `setup` | Shows tool versions and checks the compiler. Use `--verbose` for paths and full output. |
 | `check` | Checks whether CMake, CTest, and a C++17 toolchain work together. Use `--verbose` for full output. |
 | `build` | Configures and builds the project. |
 | `test` | Builds the project and runs CTest. Use `--filter REGEX` to select tests by name. |
@@ -59,6 +59,8 @@ cstart test --project ./my_tool --filter 'greeting[.]named'
 ```
 
 On Windows, CStart chooses GCC and Ninja when both are on PATH and you haven't set a compiler or generator. See the [platform setup guide](docs/setup.md) for Visual Studio and direct CMake commands. If you switch toolchains, use a fresh build directory with `--build-dir`. For setup or build errors, see [Troubleshooting](docs/troubleshooting.md).
+
+On Windows x64, `cstart setup --install-tools` can install a portable bundle with GCC, CMake, CTest, and Ninja. It lists the tools it detects and asks before downloading or updating the bundle. [Portable toolchain options](docs/setup.md#optional-portable-toolchain-on-windows-x64)
 
 The [customization guide](docs/customization.md) shows how to add a source file, library, or test. The [build workflow](.github/workflows/build.yml) checks the kit. The [CLI workflow](.github/workflows/cli.yml) also installs CStart and checks that it can create, build, test, and run a new project on Windows, macOS, and Linux. See the [GitHub guide](docs/github.md) for the first push and Windows release checklist.
 

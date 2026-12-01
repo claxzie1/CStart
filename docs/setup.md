@@ -2,6 +2,24 @@
 
 Install Python 3.8 or newer to use the CStart CLI. In a new terminal, check it with `python --version` on Windows or `python3 --version` on macOS and Linux. [Python downloads](https://www.python.org/downloads/)
 
+## Optional portable toolchain on Windows x64
+
+`cstart setup` lists the tools it finds, checks the minimum CMake and CTest versions, and tries a C++17 build.
+
+- `cstart setup --check-updates` compares the CStart-managed bundle with the publisher's latest release.
+- `cstart setup --install-tools` shows the download size and install folder and waits for your approval. The command also upgrades a managed bundle if a newer release is available.
+- Use `--download-limit-mb 100` to cap the download at 100 MB. The default cap is 500 MB. Extracted files need additional disk space.
+
+CStart stores the bundle under `%LOCALAPPDATA%\CStartTools` and uses it inside CStart commands. To use a custom location across commands, set `CSTART_TOOLCHAIN_DIR` before installing and keep it set when using CStart. For a one-time setup check at a different location, pass `--toolchain-dir`.
+
+```powershell
+$env:CSTART_TOOLCHAIN_DIR = "$env:USERPROFILE\Tools\CStartTools"
+cstart setup --install-tools --download-limit-mb 100
+cstart setup --check-updates
+```
+
+An explicit `CXX` or `CMAKE_GENERATOR` takes precedence. Tools installed separately stay under their original installer. Managed versions are stored side by side so existing CMake builds can keep their compiler paths. To try the new toolchain on an existing project, configure a new build folder with `cstart quickstart --build-dir build-new`. [Portable toolchain releases](https://github.com/skeeto/w64devkit/releases)
+
 ## Windows quick start
 
 Use PowerShell with CMake 3.24 or newer, a C++17-capable GCC toolchain (`g++`), and Ninja on `PATH`. Git is optional. If you need the tools, w64devkit bundles them for x64 and x86 Windows. Extract it and add its `bin` folder to `PATH`, then open a new PowerShell window. [w64devkit setup](https://github.com/skeeto/w64devkit#usage)
