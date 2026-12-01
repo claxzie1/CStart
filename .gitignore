@@ -1,0 +1,8 @@
+/build/
+/dist/
+/.setup-check/
+/.vs/
+/CMakeUserPresets.json
+/config.ini
+__pycache__/
+*.py[cod]

@@ -1,0 +1,41 @@
+name: C++ build and tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            generator: Visual Studio 17 2022
+          - os: ubuntu-24.04
+            generator: Unix Makefiles
+            cxx: g++
+          - os: macos-latest
+            generator: Unix Makefiles
+            cxx: clang++
+    runs-on: ${{ matrix.os }}
+    env:
+      CMAKE_GENERATOR: ${{ matrix.generator }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check Windows toolchain
+        if: runner.os == 'Windows' && hashFiles('scripts/check-setup.cmake') != ''
+        run: cmake -P scripts/check-setup.cmake
+      - name: Check macOS or Linux toolchain
+        if: runner.os != 'Windows' && hashFiles('scripts/check-setup.sh') != ''
+        run: sh scripts/check-setup.sh
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+      - name: Build
+        run: cmake --build build --config Debug
+      - name: Test
+        run: ctest --test-dir build -C Debug --output-on-failure --no-tests=error

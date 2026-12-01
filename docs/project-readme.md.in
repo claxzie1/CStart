@@ -1,0 +1,19 @@
+# @NAME@
+
+From this folder, run `cstart quickstart` if CStart is on PATH. It checks your tools, builds the app, and runs its tests.
+
+Run the app with `cstart run -- Ada`. From a parent folder, pass `--project` with the project path before `--`.
+
+You can also build and test directly with CMake 3.24 or newer, CTest, and a C++17 toolchain.
+
+```sh
+cmake -S . -B build
+cmake --build build --config Debug
+ctest --test-dir build -C Debug --output-on-failure
+```
+
+For GCC and Ninja on Windows, add `-G Ninja -DCMAKE_CXX_COMPILER=g++` to the configure command for a new build folder.
+
+Run the app with `./build/@NAME@ Ada` on macOS and Linux, `.\build\@NAME@.exe Ada` on Windows with Ninja, or `.\build\Debug\@NAME@.exe Ada` with Visual Studio. It prints `Hello, Ada!`.
+
+Edit `src/main.cpp` to change the app and update the expected output in `CMakeLists.txt` when you change its behavior.
